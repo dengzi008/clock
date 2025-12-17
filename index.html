@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web3叙事周期时钟 - Anndy Lian视角</title>
+    <style>
+        /* ========== 全局样式 ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* ========== 标题区域 ========== */
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            z-index: 10;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .header .subtitle {
+            font-size: 1rem;
+            color: #94a3b8;
+            opacity: 0.8;
+        }
+
+        /* ========== 时钟容器 ========== */
+        .clock-container {
+            position: relative;
+            width: 600px;
+            height: 600px;
+            margin: 0 auto 40px;
+            flex-shrink: 0;
+        }
+
+        /* ========== 主时钟圆盘 ========== */
+        .clock {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 4px solid #ffffff;
+            position: relative;
+            background: conic-gradient(
+                from 0deg,
+                #90EE90 0deg 60deg,      /* 诞生期：0-60度 */
+                #008000 60deg 120deg,   /* 膨胀期：60-120度 */
+                #FFFF00 120deg 180deg,  /* 狂热期：120-180度 */
+                #FF4500 180deg 240deg,  /* 顶峰期：180-240度 */
+                #800080 240deg 300deg,  /* 破裂期：240-300度 */
+                #808080 300deg 360deg   /* 沉没期：300-360度 */
+            );
+            box-shadow: 0 0 40px rgba(255, 255, 255, 0.1),
+                        0 0 80px rgba(96, 165, 250, 0.2);
+        }
+
+        /* ========== 时钟指针 ========== */
+        .clock-hand {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 45%;
+            background: linear-gradient(to top, #ffffff, #60a5fa);
+            transform-origin: bottom center;
+            transform: translate(-50%, -100%) rotate(0deg);
+            z-index: 6;
+            border-radius: 2px;
+            box-shadow: 0 0 10px rgba(96, 165, 250, 0.6);
+            transition: transform 0.1s ease-out;
+        }
+
+        .clock-hand::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-top: 8px solid #60a5fa;
+        }
+
+        /* ========== 时钟中心点 ========== */
+        .clock-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30px;
+            height: 30px;
+            background: #ffffff;
+            border-radius: 50%;
+            z-index: 7;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        }
+
+        /* ========== 阶段标签（可选，显示在时钟边缘） ========== */
+        .stage-label {
+            position: absolute;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #ffffff;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            transform: translate(-50%, -50%);
+        }
+
+        .stage-label[data-stage="1"] { top: 5%; left: 50%; }      /* 诞生期 - 12点 */
+        .stage-label[data-stage="2"] { top: 25%; right: 5%; }     /* 膨胀期 - 2点 */
+        .stage-label[data-stage="3"] { bottom: 25%; right: 5%; }  /* 狂热期 - 4点 */
+        .stage-label[data-stage="4"] { bottom: 5%; left: 50%; }   /* 顶峰期 - 6点 */
+        .stage-label[data-stage="5"] { bottom: 25%; left: 5%; }  /* 破裂期 - 8点 */
+        .stage-label[data-stage="6"] { top: 25%; left: 5%; }     /* 沉没期 - 10点 */
+
+        /* ========== 热点小点 ========== */
+        .hotspot {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: #ffffff;
+            border-radius: 50%;
+            border: 2px solid #0f172a;
+            cursor: pointer;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+        }
+
+        /* 脉冲动画 */
+        .hotspot::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.6);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(2.5);
+                opacity: 0;
+            }
+        }
+
+        .hotspot:hover {
+            transform: translate(-50%, -50%) scale(1.3);
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.9);
+        }
+
+        /* 热点标签 */
+        .hotspot-label {
+            position: absolute;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #ffffff;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+            white-space: nowrap;
+            pointer-events: none;
+            transform: translate(-50%, -100%);
+            margin-bottom: 8px;
+            padding: 2px 6px;
+            background: rgba(15, 23, 42, 0.7);
+            border-radius: 4px;
+        }
+
+        /* 热点位置计算（从12点开始顺时针，角度转坐标） */
+        /* 角度转坐标：x = centerX + radius * cos(angle - 90), y = centerY + radius * sin(angle - 90) */
+        .hotspot[data-angle="30"] { top: 15%; left: 50%; }    /* SocialFi - 诞生期 */
+        .hotspot[data-angle="90"] { top: 50%; right: 15%; }   /* DeFi - 膨胀期 */
+        .hotspot[data-angle="100"] { top: 45%; right: 12%; } /* Prediction Market - 膨胀期 */
+        .hotspot[data-angle="150"] { bottom: 35%; right: 15%; } /* AI + Crypto - 狂热期 */
+        .hotspot[data-angle="200"] { bottom: 15%; left: 50%; }   /* Meme币 - 顶峰期 */
+        .hotspot[data-angle="210"] { bottom: 12%; left: 48%; }   /* RWA - 顶峰期 */
+        .hotspot[data-angle="330"] { top: 35%; left: 15%; }     /* 隐私技术 - 沉没期后重生 */
+
+        /* ========== 信息卡片 ========== */
+        .card {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 23, 42, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 16px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            z-index: 1000;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .card.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
+
+        .card-header {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+            color: #60a5fa;
+        }
+
+        .card-stage {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .card-stage.born { background: #90EE90; color: #0f172a; }
+        .card-stage.expand { background: #008000; color: #ffffff; }
+        .card-stage.fever { background: #FFFF00; color: #0f172a; }
+        .card-stage.peak { background: #FF4500; color: #ffffff; }
+        .card-stage.burst { background: #800080; color: #ffffff; }
+        .card-stage.sink { background: #808080; color: #ffffff; }
+
+        .card-description {
+            font-size: 1rem;
+            line-height: 1.6;
+            color: #cbd5e1;
+            margin-bottom: 20px;
+        }
+
+        .card-quote {
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: #a78bfa;
+            font-style: italic;
+            padding: 15px;
+            background: rgba(167, 139, 250, 0.1);
+            border-left: 3px solid #a78bfa;
+            border-radius: 8px;
+        }
+
+        .card-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 30px;
+            height: 30px;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .card-close:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: rotate(90deg);
+        }
+
+        /* 卡片遮罩层 */
+        .card-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 999;
+            display: none;
+            backdrop-filter: blur(4px);
+        }
+
+        .card-overlay.active {
+            display: block;
+        }
+
+        /* ========== 底部语录 ========== */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            max-width: 800px;
+            margin-top: auto;
+        }
+
+        .quote {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            color: #94a3b8;
+            font-style: italic;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            border-left: 4px solid #60a5fa;
+        }
+
+        .quote-author {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #64748b;
+        }
+
+        /* ========== 指针控制区域 ========== */
+        .control-panel {
+            width: 100%;
+            max-width: 600px;
+            margin: 30px auto;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .control-label {
+            font-size: 1rem;
+            color: #cbd5e1;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .slider-container {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .slider {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: linear-gradient(to right,
+                #90EE90 0% 16.67%,
+                #008000 16.67% 33.33%,
+                #FFFF00 33.33% 50%,
+                #FF4500 50% 66.67%,
+                #800080 66.67% 83.33%,
+                #808080 83.33% 100%
+            );
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            border: 3px solid #60a5fa;
+            box-shadow: 0 0 10px rgba(96, 165, 250, 0.8);
+            transition: all 0.2s ease;
+        }
+
+        .slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 15px rgba(96, 165, 250, 1);
+        }
+
+        .slider::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            border: 3px solid #60a5fa;
+            box-shadow: 0 0 10px rgba(96, 165, 250, 0.8);
+            transition: all 0.2s ease;
+        }
+
+        .slider::-moz-range-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 15px rgba(96, 165, 250, 1);
+        }
+
+        .slider-value {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #94a3b8;
+            margin-top: 10px;
+        }
+
+        /* ========== 阶段说明区域 ========== */
+        .stage-info {
+            margin-top: 20px;
+            padding: 20px;
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            text-align: center;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .stage-info-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stage-info-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 12px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .stage-info-badge.born { background: #90EE90; color: #0f172a; }
+        .stage-info-badge.expand { background: #008000; color: #ffffff; }
+        .stage-info-badge.fever { background: #FFFF00; color: #0f172a; }
+        .stage-info-badge.peak { background: #FF4500; color: #ffffff; }
+        .stage-info-badge.burst { background: #800080; color: #ffffff; }
+        .stage-info-badge.sink { background: #808080; color: #ffffff; }
+
+        .stage-info-description {
+            font-size: 1rem;
+            line-height: 1.6;
+            color: #cbd5e1;
+        }
+
+        .stage-info-quote {
+            margin-top: 15px;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: #a78bfa;
+            font-style: italic;
+            padding: 12px;
+            background: rgba(167, 139, 250, 0.1);
+            border-left: 3px solid #a78bfa;
+            border-radius: 8px;
+        }
+
+        /* ========== 响应式设计 ========== */
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .header .subtitle {
+                font-size: 0.9rem;
+            }
+
+            /* 手机端时钟占满屏80% */
+            .clock-container {
+                width: 80vw;
+                height: 80vw;
+                max-width: 400px;
+                max-height: 400px;
+            }
+
+            .clock {
+                border-width: 3px;
+            }
+
+            .clock-center {
+                width: 20px;
+                height: 20px;
+            }
+
+            .hotspot {
+                width: 14px;
+                height: 14px;
+            }
+
+            .hotspot-label {
+                font-size: 0.7rem;
+            }
+
+            .stage-label {
+                font-size: 0.7rem;
+            }
+
+            /* 手机端卡片全屏 */
+            .card {
+                width: 95%;
+                max-width: none;
+                height: 90vh;
+                max-height: 600px;
+                padding: 25px;
+                overflow-y: auto;
+            }
+
+            .card-header {
+                font-size: 1.3rem;
+            }
+
+            .card-description {
+                font-size: 0.95rem;
+            }
+
+            .card-quote {
+                font-size: 0.9rem;
+            }
+
+            .quote {
+                font-size: 1rem;
+                padding: 15px;
+            }
+
+            .control-panel {
+                margin: 20px auto;
+                padding: 15px;
+            }
+
+            .control-label {
+                font-size: 0.95rem;
+            }
+
+            .stage-info {
+                padding: 15px;
+                min-height: 100px;
+            }
+
+            .stage-info-title {
+                font-size: 1.1rem;
+            }
+
+            .stage-info-description {
+                font-size: 0.95rem;
+            }
+
+            .stage-info-quote {
+                font-size: 0.9rem;
+                padding: 10px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header h1 {
+                font-size: 1.5rem;
+            }
+
+            .clock-container {
+                width: 85vw;
+                height: 85vw;
+            }
+
+            .hotspot-label {
+                font-size: 0.65rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 标题区域 -->
+    <div class="header">
+        <h1>Web3叙事周期时钟</h1>
+        <div class="subtitle">Anndy Lian视角 · 探索Web3叙事的发展周期</div>
+    </div>
+
+    <!-- 时钟容器 -->
+    <div class="clock-container">
+        <div class="clock">
+            <!-- 时钟指针 -->
+            <div class="clock-hand" id="clockHand"></div>
+
+            <!-- 时钟中心点 -->
+            <div class="clock-center"></div>
+
+            <!-- 阶段标签 -->
+            <div class="stage-label" data-stage="1">诞生期</div>
+            <div class="stage-label" data-stage="2">膨胀期</div>
+            <div class="stage-label" data-stage="3">狂热期</div>
+            <div class="stage-label" data-stage="4">顶峰期</div>
+            <div class="stage-label" data-stage="5">破裂期</div>
+            <div class="stage-label" data-stage="6">沉没期</div>
+
+            <!-- 热点小点 -->
+            <div class="hotspot" data-angle="30" data-narrative="socialfi">
+                <div class="hotspot-label">SocialFi</div>
+            </div>
+            <div class="hotspot" data-angle="90" data-narrative="defi">
+                <div class="hotspot-label">DeFi</div>
+            </div>
+            <div class="hotspot" data-angle="100" data-narrative="prediction">
+                <div class="hotspot-label">Prediction Market</div>
+            </div>
+            <div class="hotspot" data-angle="150" data-narrative="ai">
+                <div class="hotspot-label">AI + Crypto</div>
+            </div>
+            <div class="hotspot" data-angle="200" data-narrative="meme">
+                <div class="hotspot-label">Meme币</div>
+            </div>
+            <div class="hotspot" data-angle="210" data-narrative="rwa">
+                <div class="hotspot-label">RWA</div>
+            </div>
+            <div class="hotspot" data-angle="330" data-narrative="privacy">
+                <div class="hotspot-label">隐私技术</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 指针控制面板 -->
+    <div class="control-panel">
+        <div class="control-label">调整指针位置探索不同阶段</div>
+        <div class="slider-container">
+            <input type="range" min="0" max="360" value="0" class="slider" id="angleSlider">
+            <div class="slider-value" id="sliderValue">角度: 0° - 诞生期</div>
+        </div>
+        <div class="stage-info" id="stageInfo">
+            <div class="stage-info-title" id="stageInfoTitle">诞生期</div>
+            <div class="stage-info-badge born" id="stageInfoBadge">诞生期</div>
+            <div class="stage-info-description" id="stageInfoDescription">新概念和技术刚刚出现，市场开始关注，但尚未形成规模。</div>
+            <div class="stage-info-quote" id="stageInfoQuote">"每一个伟大的创新都始于一个简单的想法。"</div>
+        </div>
+    </div>
+
+    <!-- 信息卡片遮罩 -->
+    <div class="card-overlay" id="cardOverlay"></div>
+
+    <!-- 信息卡片 -->
+    <div class="card" id="infoCard">
+        <button class="card-close" id="cardClose">×</button>
+        <div class="card-header" id="cardTitle"></div>
+        <div class="card-stage" id="cardStage"></div>
+        <div class="card-description" id="cardDescription"></div>
+        <div class="card-quote" id="cardQuote"></div>
+    </div>
+
+    <!-- 底部语录 -->
+    <div class="footer">
+        <div class="quote" id="randomQuote"></div>
+        <div class="quote-author">— Anndy Lian</div>
+    </div>
+
+    <script>
+        // ========== 叙事数据 ==========
+        const narratives = {
+            rwa: {
+                title: 'RWA（现实世界资产）',
+                stage: '顶峰期',
+                stageClass: 'peak',
+                description: '现实世界资产上链正在经历顶峰期，大量传统资产寻求区块链化。',
+                quote: '很多是形而上的故事，做不好上链也没人买。'
+            },
+            ai: {
+                title: 'AI + Crypto',
+                stage: '狂热期',
+                stageClass: 'fever',
+                description: '人工智能与加密货币的结合正在引发市场狂热，各种AI驱动的DeFi和NFT项目层出不穷。',
+                quote: 'AI和区块链的结合，关键在于能否真正解决实际问题，而不是概念炒作。'
+            },
+            meme: {
+                title: 'Meme币',
+                stage: '顶峰期',
+                stageClass: 'peak',
+                description: 'Meme币文化达到顶峰，社区驱动的代币经济模式被广泛讨论，但风险也在累积。',
+                quote: 'Meme币的狂欢背后，是社区共识的极致体现，但也需要警惕泡沫破裂。'
+            },
+            defi: {
+                title: 'DeFi（去中心化金融）',
+                stage: '膨胀期',
+                stageClass: 'expand',
+                description: 'DeFi生态系统持续膨胀，新的协议和产品不断涌现，基础设施日趋完善。',
+                quote: 'DeFi不是要替代传统金融，而是要创造传统金融无法实现的新范式。'
+            },
+            socialfi: {
+                title: 'SocialFi（社交金融）',
+                stage: '诞生期',
+                stageClass: 'born',
+                description: '社交金融正处于诞生期，探索如何将社交网络与去中心化金融结合。',
+                quote: 'SocialFi的核心是让社交关系产生价值，而不是让价值绑架社交关系。'
+            },
+            prediction: {
+                title: 'Prediction Market（预测市场）',
+                stage: '膨胀期',
+                stageClass: 'expand',
+                description: '预测市场正在膨胀，利用集体智慧进行事件预测的机制受到关注。',
+                quote: '预测市场的价值在于信息聚合，但需要防止操纵和偏见。'
+            },
+            privacy: {
+                title: '隐私技术',
+                stage: '沉没期后重生',
+                stageClass: 'sink',
+                description: '隐私技术经历了沉没期，但随着监管和用户需求的变化，正在重新获得关注。',
+                quote: '隐私不是隐藏，而是选择。区块链上的隐私技术需要平衡透明度和保护。'
+            }
+        };
+
+        // ========== Anndy Lian 语录库 ==========
+        const quotes = [
+            'Web3不是技术的堆砌，而是价值创造方式的根本性转变。',
+            '真正的去中心化不是技术问题，而是治理和共识的问题。',
+            '区块链的价值在于信任的机器化，而不是去信任化。',
+            '每一个叙事周期都有其合理性，关键是要识别泡沫和价值的边界。',
+            'Web3的未来不在于颠覆，而在于与传统世界的深度融合。',
+            '代币经济学的核心是激励机制设计，而不是代币价格的炒作。',
+            '监管不是Web3的敌人，而是让Web3走向主流的前提。',
+            '真正的创新来自于解决真实世界的痛点，而不是为了区块链而区块链。'
+        ];
+
+        // ========== 阶段数据 ==========
+        const stages = [
+            {
+                name: '诞生期',
+                range: [0, 60],
+                class: 'born',
+                description: '新概念和技术刚刚出现，市场开始关注，但尚未形成规模。',
+                quote: '每一个伟大的创新都始于一个简单的想法。'
+            },
+            {
+                name: '膨胀期',
+                range: [60, 120],
+                class: 'expand',
+                description: '概念逐渐被接受，项目数量快速增长，基础设施开始建设。',
+                quote: '膨胀期的关键在于建立可持续的商业模式，而不是盲目扩张。'
+            },
+            {
+                name: '狂热期',
+                range: [120, 180],
+                class: 'fever',
+                description: '市场情绪高涨，大量资金涌入，价格快速上涨，媒体广泛报道。',
+                quote: '狂热期的繁荣往往掩盖了潜在的风险，需要保持理性判断。'
+            },
+            {
+                name: '顶峰期',
+                range: [180, 240],
+                class: 'peak',
+                description: '达到市场关注度的顶峰，但增长开始放缓，风险逐渐显现。',
+                quote: '很多是形而上的故事，做不好上链也没人买。'
+            },
+            {
+                name: '破裂期',
+                range: [240, 300],
+                class: 'burst',
+                description: '泡沫开始破裂，价格大幅下跌，项目大量失败，市场情绪转为悲观。',
+                quote: '破裂期是检验项目真实价值的关键时刻，只有真正有价值的才能存活。'
+            },
+            {
+                name: '沉没期',
+                range: [300, 360],
+                class: 'sink',
+                description: '市场进入低谷，关注度大幅下降，但真正的创新可能在此阶段孕育。',
+                quote: '沉没期不是终点，而是新周期的起点，真正的价值会在此时沉淀。'
+            }
+        ];
+
+        // ========== DOM元素 ==========
+        const hotspots = document.querySelectorAll('.hotspot');
+        const card = document.getElementById('infoCard');
+        const cardOverlay = document.getElementById('cardOverlay');
+        const cardClose = document.getElementById('cardClose');
+        const cardTitle = document.getElementById('cardTitle');
+        const cardStage = document.getElementById('cardStage');
+        const cardDescription = document.getElementById('cardDescription');
+        const cardQuote = document.getElementById('cardQuote');
+        const randomQuote = document.getElementById('randomQuote');
+        const clockHand = document.getElementById('clockHand');
+        const angleSlider = document.getElementById('angleSlider');
+        const sliderValue = document.getElementById('sliderValue');
+        const stageInfoTitle = document.getElementById('stageInfoTitle');
+        const stageInfoBadge = document.getElementById('stageInfoBadge');
+        const stageInfoDescription = document.getElementById('stageInfoDescription');
+        const stageInfoQuote = document.getElementById('stageInfoQuote');
+
+        // ========== 根据角度获取当前阶段 ==========
+        function getStageByAngle(angle) {
+            // 确保角度在0-360范围内
+            angle = angle % 360;
+            if (angle < 0) angle += 360;
+
+            for (let stage of stages) {
+                const [start, end] = stage.range;
+                if (angle >= start && angle < end) {
+                    return stage;
+                }
+            }
+            // 如果角度正好是360度，返回最后一个阶段
+            return stages[stages.length - 1];
+        }
+
+        // ========== 更新指针位置和阶段信息 ==========
+        function updateClockHand(angle) {
+            // 更新指针旋转角度（CSS中0度指向12点，顺时针为正）
+            clockHand.style.transform = `translate(-50%, -100%) rotate(${angle}deg)`;
+
+            // 获取当前阶段
+            const currentStage = getStageByAngle(angle);
+
+            // 更新滑动条显示值
+            sliderValue.textContent = `角度: ${Math.round(angle)}° - ${currentStage.name}`;
+
+            // 更新阶段信息
+            stageInfoTitle.textContent = currentStage.name;
+            stageInfoBadge.textContent = currentStage.name;
+            stageInfoBadge.className = `stage-info-badge ${currentStage.class}`;
+            stageInfoDescription.textContent = currentStage.description;
+            stageInfoQuote.textContent = `"${currentStage.quote}"`;
+        }
+
+        // ========== 显示随机语录 ==========
+        function showRandomQuote() {
+            const randomIndex = Math.floor(Math.random() * quotes.length);
+            randomQuote.textContent = quotes[randomIndex];
+        }
+
+        // ========== 显示信息卡片 ==========
+        function showCard(narrativeKey) {
+            const narrative = narratives[narrativeKey];
+            if (!narrative) return;
+
+            cardTitle.textContent = narrative.title;
+            cardStage.textContent = narrative.stage;
+            cardStage.className = `card-stage ${narrative.stageClass}`;
+            cardDescription.textContent = narrative.description;
+            cardQuote.textContent = `"${narrative.quote}"`;
+
+            card.classList.add('active');
+            cardOverlay.classList.add('active');
+        }
+
+        // ========== 隐藏信息卡片 ==========
+        function hideCard() {
+            card.classList.remove('active');
+            cardOverlay.classList.remove('active');
+        }
+
+        // ========== 事件监听 ==========
+        // 热点点击/悬停事件
+        hotspots.forEach(hotspot => {
+            const narrativeKey = hotspot.getAttribute('data-narrative');
+            
+            // 桌面端：鼠标悬停
+            hotspot.addEventListener('mouseenter', () => {
+                if (window.innerWidth > 768) {
+                    showCard(narrativeKey);
+                }
+            });
+
+            // 移动端：点击
+            hotspot.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showCard(narrativeKey);
+            });
+        });
+
+        // 关闭卡片
+        cardClose.addEventListener('click', hideCard);
+        cardOverlay.addEventListener('click', hideCard);
+
+        // 防止卡片内容点击时关闭
+        card.addEventListener('click', (e) => {
+            e.stopPropagation();
+        });
+
+        // 键盘ESC关闭卡片
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && card.classList.contains('active')) {
+                hideCard();
+            }
+        });
+
+        // ========== 指针控制事件 ==========
+        angleSlider.addEventListener('input', (e) => {
+            const angle = parseInt(e.target.value);
+            updateClockHand(angle);
+        });
+
+        // ========== 初始化 ==========
+        showRandomQuote();
+        updateClockHand(0); // 初始位置指向0度（诞生期）
+    </script>
+</body>
+</html>
